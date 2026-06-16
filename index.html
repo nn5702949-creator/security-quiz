@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一問一答 試験対策</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--main:#2563eb;--ok:#16a34a;--bad:#dc2626;--text:#1f2937;}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text);line-height:1.7}
+header{background:linear-gradient(135deg,#1d4ed8,#38bdf8);color:white;padding:28px 18px}
+header h1{margin:0;font-size:26px}
+main{max-width:980px;margin:auto;padding:18px}
+section{background:var(--card);border-radius:16px;padding:18px;margin:16px 0;box-shadow:0 2px 10px #00000012}
+h2{margin-top:0;border-left:6px solid var(--main);padding-left:10px}
+label{display:inline-block;margin:4px 8px 4px 0}
+.catlabel{background:#dbeafe;color:#1e40af;padding:6px 10px;border-radius:999px;font-weight:700}
+button{border:0;border-radius:10px;padding:10px 14px;margin:5px;font-weight:700;cursor:pointer;background:#2563eb;color:white}
+button.gray{background:#64748b} button.green{background:#16a34a} button.red{background:#dc2626} button.yellow{background:#ca8a04}
+select,input[type=number]{padding:8px;border:2px solid #bfdbfe;border-radius:8px}
+.quiz{border:2px solid #bfdbfe;border-radius:18px;background:#eff6ff;padding:20px}
+.qtext{font-size:24px;font-weight:800;margin:14px 0}
+.answer{display:none;background:#f0fdf4;border-left:6px solid #22c55e;border-radius:10px;padding:14px;margin-top:12px;font-size:19px}
+.badge{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:999px;padding:3px 9px;font-size:13px;font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stat{background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:12px;text-align:center}
+.stat b{font-size:24px}
+details{border:1px solid #e5e7eb;border-radius:12px;padding:10px;margin:8px 0;background:white}
+summary{cursor:pointer;font-weight:700}
+.hidden{display:none}
+.small{color:#6b7280}
+.progressbar{height:12px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+.progress{height:100%;background:#2563eb;width:0%}
+</style>
+</head>
+<body>
+<header>
+<h1>一問一答 試験対策</h1>
+<p>分野選択・ランダム出題・正解/間違い記録・間違えた問題だけ復習対応</p>
+</header>
+<main>
+<section>
+<h2>出題設定</h2>
+<div id="catBox"></div>
+<div style="margin-top:10px">
+<button onclick="allCats(true)">全分野ON</button>
+<button onclick="allCats(false)" class="gray">全分野OFF</button>
+<button onclick="startQuiz()" class="green">出題開始</button>
+<button onclick="startWrongOnly()" class="yellow">間違えた問題だけ</button>
+</div>
+<div style="margin-top:10px">
+<label>出題順：
+<select id="order">
+<option value="random">ランダム</option>
+<option value="normal">順番</option>
+</select>
+</label>
+<label>出題数：
+<select id="limit">
+<option value="10">10問</option>
+<option value="20">20問</option>
+<option value="50">50問</option>
+<option value="9999">全問</option>
+</select>
+</label>
+</div>
+</section>
+
+<section>
+<h2>一問一答</h2>
+<div class="quiz">
+<div><span class="badge" id="category">分野</span> <span class="small" id="count">0 / 0</span></div>
+<div class="progressbar"><div class="progress" id="progress"></div></div>
+<div class="qtext" id="question">「出題開始」を押してください。</div>
+<button onclick="showAnswer()">答えを見る</button>
+<button onclick="mark(true)" class="green">正解</button>
+<button onclick="mark(false)" class="red">間違えた</button>
+<button onclick="nextQ()" class="gray">次へ</button>
+<div class="answer" id="answer"></div>
+</div>
+</section>
+
+<section>
+<h2>成績</h2>
+<div class="stats">
+<div class="stat"><div>正解</div><b id="ok">0</b></div>
+<div class="stat"><div>間違い</div><b id="ng">0</b></div>
+<div class="stat"><div>正答率</div><b id="rate">0%</b></div>
+<div class="stat"><div>間違い保存</div><b id="wrongCount">0</b></div>
+</div>
+<button onclick="resetStats()" class="red">成績リセット</button>
+</section>
+
+<section>
+<h2>全問題一覧</h2>
+<p class="small">クリックすると答えが開きます。</p>
+<div id="allList"></div>
+</section>
+</main>
+
+<script>
+const QUESTIONS = [{"cat": "UNIXコマンド", "q": "pwdコマンドの機能は？", "a": "現在のディレクトリ、つまり今いる作業場所を表示する。"}, {"cat": "UNIXコマンド", "q": "lsコマンドの機能は？", "a": "ファイルやディレクトリの一覧を表示する。"}, {"cat": "UNIXコマンド", "q": "catコマンドの機能は？", "a": "ファイルの内容を画面に表示する。"}, {"cat": "UNIXコマンド", "q": "lessコマンドの機能は？", "a": "ファイル内容を1ページずつ閲覧する。長いファイルを見るときに使う。"}, {"cat": "UNIXコマンド", "q": "mvコマンドの機能は？", "a": "ファイルやディレクトリの移動、または名前変更を行う。"}, {"cat": "UNIXコマンド", "q": "cpコマンドの機能は？", "a": "ファイルやディレクトリをコピーする。"}, {"cat": "UNIXコマンド", "q": "chmodコマンドの機能は？", "a": "ファイルやディレクトリのアクセス権限を変更する。"}, {"cat": "UNIXコマンド", "q": "psコマンドの機能は？", "a": "現在実行中のプロセスを表示する。"}, {"cat": "UNIXコマンド", "q": "topコマンドの機能は？", "a": "CPUやメモリ使用状況、プロセスの状態をリアルタイムで表示する。"}, {"cat": "UNIXコマンド", "q": "killコマンドの機能は？", "a": "指定したPIDのプロセスを終了する。"}, {"cat": "UNIXコマンド", "q": "viコマンドの機能は？", "a": "テキストファイルを編集するエディタを起動する。"}, {"cat": "UNIXコマンド", "q": "grepコマンドの機能は？", "a": "ファイルやコマンド出力から指定した文字列を検索する。"}, {"cat": "UNIXコマンド", "q": "suコマンドの機能は？", "a": "別のユーザに切り替える。"}, {"cat": "UNIXコマンド", "q": "whoamiコマンドの機能は？", "a": "現在ログインしているユーザ名を表示する。"}, {"cat": "UNIXコマンド", "q": "nmapコマンドの機能は？", "a": "ネットワーク上のホストや開いているポートを調査する。"}, {"cat": "UNIXコマンド", "q": "tcpdumpコマンドの機能は？", "a": "ネットワークを流れるパケットを取得し、通信内容を確認する。"}, {"cat": "UNIXコマンド", "q": "curlコマンドの機能は？", "a": "URLを指定してHTTPリクエストを送り、Webページなどのデータを取得する。"}, {"cat": "UNIXコマンド", "q": "curl -Iコマンドの機能は？", "a": "HTTPヘッダ情報のみを取得する。ステータスコードやServer情報を確認できる。"}, {"cat": "UNIXコマンド", "q": "nslookupコマンドの機能は？", "a": "DNSサーバへ問い合わせ、名前解決の結果を確認する。"}, {"cat": "UNIXコマンド", "q": "digコマンドの機能は？", "a": "DNSレコードの詳細情報を取得する。MXやTXTレコード確認にも使う。"}, {"cat": "UNIXコマンド", "q": "sshコマンドの機能は？", "a": "暗号化された通信でリモートサーバへログインする。"}, {"cat": "UNIXコマンド", "q": "telnetコマンドの機能は？", "a": "暗号化なしでリモート接続する。通信内容が平文で流れる。"}, {"cat": "UNIXコマンド", "q": "pingコマンドの機能は？", "a": "相手にパケットを送り、通信できるか疎通確認を行う。"}, {"cat": "UNIXコマンド", "q": "iptablesコマンドの機能は？", "a": "Linuxのファイアウォール設定を行い、通信の許可や拒否を制御する。"}, {"cat": "UNIXコマンド", "q": "ifconfigコマンドの機能は？", "a": "ネットワークインターフェースやIPアドレスの情報を表示する。"}, {"cat": "UNIXコマンド", "q": "mkdirコマンドの機能は？", "a": "新しいディレクトリを作成する。"}, {"cat": "UNIXコマンド", "q": "cdコマンドの機能は？", "a": "作業するディレクトリを移動する。"}, {"cat": "UNIXコマンド", "q": "adduserコマンドの機能は？", "a": "新しいユーザを作成する。"}, {"cat": "UNIXコマンド", "q": "passwdコマンドの機能は？", "a": "ユーザのパスワードを設定または変更する。"}, {"cat": "UNIXコマンド", "q": "ip route addは何をする？", "a": "異なるネットワークへ通信するための経路情報を追加する。"}, {"cat": "UNIXコマンド", "q": "コマンド末尾の & の意味は？", "a": "コマンドをバックグラウンドで実行する。"}, {"cat": "UNIXコマンド", "q": "psでPIDを確認する理由は？", "a": "killコマンドで終了させる対象プロセスを特定するため。"}, {"cat": "HTTP/HTTPS", "q": "HTTPステータスコード200の意味は？", "a": "リクエストが成功し、ページが正常に表示された状態。"}, {"cat": "HTTP/HTTPS", "q": "HTTPステータスコード301の意味は？", "a": "ページが恒久的に別のURLへ移動した状態。"}, {"cat": "HTTP/HTTPS", "q": "HTTPステータスコード403の意味は？", "a": "アクセス権限がなく、閲覧が禁止されている状態。"}, {"cat": "HTTP/HTTPS", "q": "HTTPステータスコード404の意味は？", "a": "指定したURLやファイルが存在しない状態。"}, {"cat": "HTTP/HTTPS", "q": "HTTPとは？", "a": "WebブラウザとWebサーバが通信するためのプロトコル。暗号化はされない。"}, {"cat": "HTTP/HTTPS", "q": "HTTPSとは？", "a": "SSL/TLSで暗号化されたHTTP通信。安全にWebサイトを利用できる。"}, {"cat": "HTTP/HTTPS", "q": "HTTPとHTTPSの違いは？", "a": "HTTPは暗号化なし、HTTPSはSSL/TLSによって暗号化されている。"}, {"cat": "HTTP/HTTPS", "q": "HTTPの標準ポート番号は？", "a": "80番。"}, {"cat": "HTTP/HTTPS", "q": "HTTPSの標準ポート番号は？", "a": "443番。"}, {"cat": "HTTP/HTTPS", "q": "リダイレクトとは？", "a": "利用者を別のURLへ自動的に転送する仕組み。"}, {"cat": "HTTP/HTTPS", "q": "HTTPからHTTPSへ転送する理由は？", "a": "通信を暗号化し、安全にWebサイトを利用できるようにするため。"}, {"cat": "HTTP/HTTPS", "q": "curl -Iで確認できる情報は？", "a": "HTTPステータスコード、Server情報、ヘッダ情報など。"}, {"cat": "HTTP/HTTPS", "q": "403エラーが出る原因の例は？", "a": "ファイルやディレクトリのパーミッション不足、アクセス制限など。"}, {"cat": "HTTP/HTTPS", "q": "404エラーが出る原因の例は？", "a": "指定したファイルが存在しない、URLを間違えた、ファイル名を変更したなど。"}, {"cat": "SSH/Telnet", "q": "Telnetとは？", "a": "ネットワーク経由でリモートログインするプロトコル。通信内容は暗号化されない。"}, {"cat": "SSH/Telnet", "q": "SSHとは？", "a": "暗号化された通信でリモートログインするプロトコル。"}, {"cat": "SSH/Telnet", "q": "Telnetが危険な理由は？", "a": "通信が平文で送られるため、盗聴されるとユーザ名やパスワードが漏洩する。"}, {"cat": "SSH/Telnet", "q": "SSHが安全な理由は？", "a": "通信内容が暗号化されるため、盗聴されても内容を読み取りにくい。"}, {"cat": "SSH/Telnet", "q": "TelnetとSSHの違いは？", "a": "Telnetは暗号化なし、SSHは暗号化ありで安全性が高い。"}, {"cat": "SSH/Telnet", "q": "Telnetの標準ポート番号は？", "a": "23番。"}, {"cat": "SSH/Telnet", "q": "SSHの標準ポート番号は？", "a": "22番。"}, {"cat": "SSH/Telnet", "q": "tcpdumpでTelnetのパスワードが見える理由は？", "a": "Telnet通信が暗号化されていないため。"}, {"cat": "SSH/Telnet", "q": "tcpdumpでSSHのパスワードが読めない理由は？", "a": "SSH通信が暗号化されているため。"}, {"cat": "SSH/Telnet", "q": "known_hostsとは？", "a": "SSH接続したサーバの公開鍵情報を保存するファイル。"}, {"cat": "SSH/Telnet", "q": "SSH初回接続時にyesを入力する理由は？", "a": "接続先サーバの公開鍵を信頼し、known_hostsへ登録するため。"}, {"cat": "SSL/TLS", "q": "SSL/TLSとは？", "a": "Webサーバとブラウザ間の通信を暗号化する技術。"}, {"cat": "SSL/TLS", "q": "SSL/TLSの目的は？", "a": "通信内容の盗聴や改ざんを防ぐため。"}, {"cat": "SSL/TLS", "q": "サーバ証明書とは？", "a": "サーバの正当性を証明する電子証明書。公開鍵を含む。"}, {"cat": "SSL/TLS", "q": "server.crtとは？", "a": "公開鍵を含むサーバ証明書ファイル。"}, {"cat": "SSL/TLS", "q": "server.keyとは？", "a": "公開鍵と対になる秘密鍵ファイル。サーバだけが保持する。"}, {"cat": "SSL/TLS", "q": "公開鍵とは？", "a": "外部へ公開され、暗号化などに使われる鍵。"}, {"cat": "SSL/TLS", "q": "秘密鍵とは？", "a": "サーバだけが持つ鍵。復号に使うため漏洩してはいけない。"}, {"cat": "SSL/TLS", "q": "共通鍵とは？", "a": "暗号化と復号の両方に使う共有鍵。"}, {"cat": "SSL/TLS", "q": "自己署名証明書で警告が出る理由は？", "a": "信頼された認証局が発行した証明書ではないため。"}, {"cat": "SSL/TLS", "q": "自己署名証明書とは？", "a": "認証局ではなく、自分自身で発行した証明書。"}, {"cat": "SSL/TLS", "q": "mod_sslの役割は？", "a": "ApacheでSSL/TLS通信を利用できるようにするモジュール。"}, {"cat": "SSL/TLS", "q": "HTTPS通信をtcpdumpで読めない理由は？", "a": "SSL/TLSによって通信内容が暗号化されているため。"}, {"cat": "SSL/TLS", "q": "HTTP通信をtcpdumpで読める理由は？", "a": "HTTPは暗号化されていないため、ヘッダや本文が読める。"}, {"cat": "SSL/TLS", "q": "ハイブリッド暗号方式とは？", "a": "公開鍵暗号で共通鍵を安全に渡し、その後は共通鍵暗号で高速通信する方式。"}, {"cat": "SSL/TLS", "q": "暗号化通信の流れで、ブラウザが生成する鍵は？", "a": "共通鍵。"}, {"cat": "SSL/TLS", "q": "ブラウザは共通鍵を何で暗号化する？", "a": "サーバから受け取った公開鍵。"}, {"cat": "SSL/TLS", "q": "サーバは何で共通鍵を復号する？", "a": "自身の秘密鍵。"}, {"cat": "DNS", "q": "DNSとは？", "a": "ドメイン名とIPアドレスを対応付ける仕組み。"}, {"cat": "DNS", "q": "DNSサーバの役割は？", "a": "ドメイン名からIPアドレスを検索して返す。"}, {"cat": "DNS", "q": "DNSが必要な理由は？", "a": "人間が覚えやすいドメイン名を、コンピュータが使うIPアドレスへ変換するため。"}, {"cat": "DNS", "q": "正引きとは？", "a": "ドメイン名からIPアドレスを取得すること。"}, {"cat": "DNS", "q": "逆引きとは？", "a": "IPアドレスからホスト名を取得すること。"}, {"cat": "DNS", "q": "nslookupの役割は？", "a": "DNSサーバへ問い合わせ、名前解決結果を確認する。"}, {"cat": "DNS", "q": "digの役割は？", "a": "DNSサーバへ問い合わせ、DNSレコードの詳細情報を取得する。"}, {"cat": "DNS", "q": "ゾーンファイルとは？", "a": "DNSサーバが名前解決を行うための設定ファイル。"}, {"cat": "DNS", "q": "db.practice.localには何が記録されている？", "a": "ホスト名とIPアドレスの対応情報。"}, {"cat": "DNS", "q": "named.logとは？", "a": "DNSサーバであるnamedの動作記録を保存するログファイル。"}, {"cat": "DNS", "q": "named.logのrunningは何を示す？", "a": "DNSサーバが正常に起動していること。"}, {"cat": "DNS", "q": "MXレコードとは？", "a": "メールの配送先メールサーバを指定するDNSレコード。"}, {"cat": "DNS", "q": "TXTレコードとは？", "a": "ドメインに関する文字情報を保存するDNSレコード。SPFなどに使う。"}, {"cat": "DNS", "q": "SPFとは？", "a": "そのドメインからメール送信を許可されたサーバを定義し、なりすましを防ぐ仕組み。"}, {"cat": "DNS", "q": "DNSキャッシュとは？", "a": "一度取得したDNS問い合わせ結果を一時保存する仕組み。"}, {"cat": "DNS", "q": "DNSキャッシュポイズニングとは？", "a": "DNSサーバのキャッシュに偽のDNS情報を登録し、利用者を偽サイトへ誘導する攻撃。"}, {"cat": "DNS", "q": "DNSキャッシュポイズニングの被害例は？", "a": "偽サイト誘導、IDやパスワードの漏洩、フィッシング被害など。"}, {"cat": "DNS", "q": "DNSキャッシュポイズニングの標準対策は？", "a": "トランザクションIDや送信元ポート番号をランダム化する。"}, {"cat": "DNS", "q": "DNSSECとは？", "a": "DNS情報に電子署名を付け、改ざんされていないことを確認する仕組み。"}, {"cat": "DNS", "q": "DNSSECが普及しにくい理由は？", "a": "設定や鍵管理が複雑で、運用コストが高いから。"}, {"cat": "DNS", "q": "優先DNSが応答しない場合どうなる？", "a": "代替DNSへ問い合わせを行う。"}, {"cat": "Mail", "q": "メールサーバの役割は？", "a": "電子メールの送受信を行う。"}, {"cat": "Mail", "q": "SMTPとは？", "a": "メール送信に使用されるプロトコル。"}, {"cat": "Mail", "q": "SMTPの標準ポート番号は？", "a": "25番。"}, {"cat": "Mail", "q": "swaksとは？", "a": "SMTPサーバへテストメールを送信するためのツール。"}, {"cat": "Mail", "q": "SMTP通信でメール本文がtcpdumpで見えた理由は？", "a": "通信が暗号化されていなかったため。"}, {"cat": "Mail", "q": "Postfixとは？", "a": "メールの送信や配送を行うメールサーバソフトウェア。"}, {"cat": "Mail", "q": "Dovecotとは？", "a": "メールの受信やメールボックス管理を行うソフトウェア。"}, {"cat": "Mail", "q": "PostfixとDovecotの違いは？", "a": "Postfixは送信・配送、Dovecotは受信・メールボックス管理を担当する。"}, {"cat": "Mail", "q": "POP3とは？", "a": "メールサーバからメールを受信するためのプロトコル。"}, {"cat": "Mail", "q": "IMAPとは？", "a": "メールサーバ上のメールを管理しながら受信するためのプロトコル。"}, {"cat": "Mail", "q": "Webメールシステムとは？", "a": "ブラウザからメールを確認・操作できるシステム。"}, {"cat": "Firewall", "q": "Firewallとは？", "a": "ネットワーク通信を監視し、許可された通信のみ通過させる仕組み。"}, {"cat": "Firewall", "q": "Firewallの目的は？", "a": "不正アクセスや攻撃からネットワークを保護するため。"}, {"cat": "Firewall", "q": "DMZとは？", "a": "外部からアクセスされるWebサーバやMailサーバを置く中間ネットワーク領域。"}, {"cat": "Firewall", "q": "DMZを設ける理由は？", "a": "公開サーバが侵害されても、内部ネットワークへの影響を抑えるため。"}, {"cat": "Firewall", "q": "ルーティングとは？", "a": "パケットを目的地へ届けるための経路を決定する仕組み。"}, {"cat": "Firewall", "q": "ポートスキャンとは？", "a": "対象機器で開いているポートを調査すること。"}, {"cat": "Firewall", "q": "FTPのポート番号は？", "a": "21番。"}, {"cat": "Firewall", "q": "SSHのポート番号は？", "a": "22番。"}, {"cat": "Firewall", "q": "Telnetのポート番号は？", "a": "23番。"}, {"cat": "Firewall", "q": "iptables -P FORWARD DROP の意味は？", "a": "FWを通過する転送通信を標準で破棄する設定。"}, {"cat": "Firewall", "q": "DROPとは？", "a": "パケットを破棄し、相手へ応答を返さない動作。"}, {"cat": "Firewall", "q": "REJECTとは？", "a": "通信を拒否し、そのことを相手へ通知する動作。"}, {"cat": "Firewall", "q": "ACCEPTとは？", "a": "通信を許可する動作。"}, {"cat": "Firewall", "q": "DROPとREJECTの違いは？", "a": "DROPは応答なし、REJECTは拒否したことを相手へ通知する。"}, {"cat": "Firewall", "q": "セキュリティ設計でDROPが推奨される理由は？", "a": "攻撃者にサーバの存在や設定情報を与えにくくするため。"}, {"cat": "Firewall", "q": "必要なポートだけ開放する理由は？", "a": "不要な通信を遮断し、攻撃対象を減らすため。"}, {"cat": "Firewall", "q": "22番ポートを許可すると何ができる？", "a": "SSH接続ができる。"}, {"cat": "Firewall", "q": "ESTABLISHEDとは？", "a": "すでに確立された通信を表す状態。"}, {"cat": "Firewall", "q": "RELATEDとは？", "a": "確立済み通信に関連する通信を表す状態。"}, {"cat": "Firewall", "q": "ESTABLISHED,RELATEDを許可する理由は？", "a": "戻りパケットや関連通信を通すため。"}, {"cat": "Firewall", "q": "TCPフラグとは？", "a": "TCP通信の状態や制御情報を示すビット情報。"}, {"cat": "Firewall", "q": "SYNフラグの役割は？", "a": "接続要求を示す。"}, {"cat": "Firewall", "q": "ACKフラグの役割は？", "a": "応答確認を示す。"}, {"cat": "Firewall", "q": "FINフラグの役割は？", "a": "通信終了を示す。"}, {"cat": "Firewall", "q": "RSTフラグの役割は？", "a": "接続の強制終了を示す。"}, {"cat": "Firewall", "q": "3ウェイ・ハンドシェイクとは？", "a": "TCP接続開始時にSYN、SYN+ACK、ACKの順で接続を確立する手順。"}, {"cat": "Firewall", "q": "ALL ALLのTCPパケットをDROPする理由は？", "a": "全TCPフラグONは通常の通信では使われない異常パケットだから。"}, {"cat": "Firewall", "q": "ALL NONEのTCPパケットをDROPする理由は？", "a": "全TCPフラグOFFは通常の通信では使われない異常パケットだから。"}, {"cat": "攻撃対策", "q": "SQLインジェクションとは？", "a": "入力フォームにSQL文を埋め込み、データベースを不正操作する攻撃。"}, {"cat": "攻撃対策", "q": "SQLインジェクションの危険性は？", "a": "認証回避、情報漏洩、データ改ざんや削除が起こる危険がある。"}, {"cat": "攻撃対策", "q": "' OR '1'='1 が危険な理由は？", "a": "1=1が常に真になるため、認証条件をすり抜ける可能性がある。"}, {"cat": "攻撃対策", "q": "SQLインジェクションの対策は？", "a": "プレースホルダやPrepared Statementを使い、入力値をSQL文として解釈させない。"}, {"cat": "攻撃対策", "q": "OSコマンドインジェクションとは？", "a": "入力値を悪用し、攻撃者がOSコマンドを不正実行する攻撃。"}, {"cat": "攻撃対策", "q": "OSコマンドインジェクションの危険性は？", "a": "サーバ内ファイルの閲覧、削除、情報漏洩、不正操作につながる。"}, {"cat": "攻撃対策", "q": "shell_execで入力値をそのまま使う危険性は？", "a": "ユーザ入力がOSコマンドとして実行され、不正操作される可能性がある。"}, {"cat": "攻撃対策", "q": "ServerTokensとは？", "a": "HTTPレスポンスヘッダに表示するWebサーバ情報を制御する設定。"}, {"cat": "攻撃対策", "q": "ServerSignatureとは？", "a": "エラーページなどに表示されるサーバ情報を制御する設定。"}, {"cat": "攻撃対策", "q": "ServerTokens Prodの効果は？", "a": "Apacheの詳細バージョンではなく、製品名程度の表示に抑える。"}, {"cat": "攻撃対策", "q": "ServerSignature Offの効果は？", "a": "エラーページなどにサーバ情報を表示しない。"}, {"cat": "攻撃対策", "q": "ServerTokensやServerSignatureを設定する理由は？", "a": "攻撃者にサーバの種類やバージョン情報を与えにくくするため。"}, {"cat": "攻撃対策", "q": "autoindex_moduleとは？", "a": "index.htmlがない場合にディレクトリ内のファイル一覧を表示するApacheモジュール。"}, {"cat": "攻撃対策", "q": "autoindex_moduleを停止する理由は？", "a": "フォルダ内のファイル一覧を外部に公開しないため。"}, {"cat": "攻撃対策", "q": "不要サービスを停止する理由は？", "a": "攻撃対象を減らし、情報漏洩や不正アクセスのリスクを下げるため。"}, {"cat": "ログ監視", "q": "ログとは？", "a": "システムや利用者の動作を記録した情報。障害調査や不正検知に使う。"}, {"cat": "ログ監視", "q": "操作ログとは？", "a": "誰が、いつ、どのような操作をしたかを記録するログ。"}, {"cat": "ログ監視", "q": "アクセスログとは？", "a": "Webサーバやシステムへのアクセス履歴を記録するログ。"}, {"cat": "ログ監視", "q": "認証ログとは？", "a": "ログイン、ログアウト、認証成功・失敗を記録するログ。"}, {"cat": "ログ監視", "q": "システムログとは？", "a": "OSやアプリケーションの起動停止、エラー、障害を記録するログ。"}, {"cat": "ログ監視", "q": "access_logとは？", "a": "Webサーバへのアクセス履歴を記録したログ。"}, {"cat": "ログ監視", "q": "error_logとは？", "a": "Webサーバで発生したエラーを記録したログ。"}, {"cat": "ログ監視", "q": "Prometheusとは？", "a": "サーバやアプリケーションの監視データを収集・保存するツール。"}, {"cat": "ログ監視", "q": "Grafanaとは？", "a": "監視データをグラフやダッシュボードで可視化するツール。"}, {"cat": "ログ監視", "q": "PrometheusとGrafanaの違いは？", "a": "Prometheusはデータ収集・保存、Grafanaは可視化を担当する。"}, {"cat": "ログ監視", "q": "メトリクスとは？", "a": "CPU使用率やメモリ使用率など、システム状態を数値化した監視データ。"}, {"cat": "ログ監視", "q": "CPU使用率を監視する目的は？", "a": "サーバ負荷や性能低下、障害の兆候を早期に発見するため。"}, {"cat": "ログ監視", "q": "ダッシュボードとは？", "a": "監視データをグラフや表でまとめて表示する画面。"}, {"cat": "ログ監視", "q": "Prometheusのupメトリクスとは？", "a": "対象サービスが稼働しているかを示す代表的なメトリクス。1は稼働、0は停止。"}, {"cat": "仮想化", "q": "仮想化技術とは？", "a": "1台のコンピュータ上で複数のOSやアプリ実行環境を分離して動かす技術。"}, {"cat": "仮想化", "q": "ホストOS型とは？", "a": "ホストOS上に仮想化ソフトを導入し、その上でゲストOSを動かす方式。"}, {"cat": "仮想化", "q": "ホストOS型の特徴は？", "a": "導入しやすいが、ホストOSを経由するため性能はやや低下する。"}, {"cat": "仮想化", "q": "ハイパーバイザー型とは？", "a": "ハードウェア上で直接ハイパーバイザーが動作し、その上でゲストOSを動かす方式。"}, {"cat": "仮想化", "q": "ハイパーバイザー型の特徴は？", "a": "高性能で安定性が高く、サーバ環境でよく利用される。"}, {"cat": "仮想化", "q": "コンテナ型とは？", "a": "ホストOSのカーネルを共有し、アプリケーションをコンテナ単位で実行する方式。"}, {"cat": "仮想化", "q": "コンテナ型の特徴は？", "a": "軽量で起動が速く、リソース消費が少ない。"}, {"cat": "仮想化", "q": "Dockerはどの仮想化方式？", "a": "コンテナ型。"}, {"cat": "仮想化", "q": "コンテナ型でゲストOSが不要な理由は？", "a": "ホストOSのカーネルを共有して動作するため。"}, {"cat": "ポート番号", "q": "FTPのポート番号は？", "a": "21番。"}, {"cat": "ポート番号", "q": "SSHのポート番号は？", "a": "22番。"}, {"cat": "ポート番号", "q": "Telnetのポート番号は？", "a": "23番。"}, {"cat": "ポート番号", "q": "SMTPのポート番号は？", "a": "25番。"}, {"cat": "ポート番号", "q": "HTTPのポート番号は？", "a": "80番。"}, {"cat": "ポート番号", "q": "HTTPSのポート番号は？", "a": "443番。"}];
+let pool = [];
+let idx = 0;
+let ok = Number(localStorage.getItem("ok")||0);
+let ng = Number(localStorage.getItem("ng")||0);
+let wrong = JSON.parse(localStorage.getItem("wrong")||"[]");
+
+function save(){localStorage.setItem("ok",ok);localStorage.setItem("ng",ng);localStorage.setItem("wrong",JSON.stringify(wrong));}
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function renderCats(){
+ const cats=[...new Set(QUESTIONS.map(q=>q.cat))];
+ document.getElementById("catBox").innerHTML=cats.map(c=>`<label class="catlabel"><input type="checkbox" class="cat" value="${c}" checked> ${c}</label>`).join("");
+}
+function selectedCats(){return [...document.querySelectorAll(".cat:checked")].map(x=>x.value);}
+function allCats(v){document.querySelectorAll(".cat").forEach(x=>x.checked=v);}
+function makePool(base){
+ const limit=Number(document.getElementById("limit").value);
+ let p=base.slice();
+ if(document.getElementById("order").value==="random") p=shuffle(p);
+ return p.slice(0,limit);
+}
+function startQuiz(){
+ const cats=selectedCats();
+ pool=makePool(QUESTIONS.filter(q=>cats.includes(q.cat)));
+ idx=0;
+ renderQ();
+}
+function startWrongOnly(){
+ const ids=new Set(wrong);
+ pool=makePool(QUESTIONS.map((q,i)=>({...q,id:i})).filter(q=>ids.has(q.id)));
+ idx=0;
+ renderQ();
+}
+function renderQ(){
+ if(pool.length===0){
+  document.getElementById("category").innerText="なし";
+  document.getElementById("count").innerText="0 / 0";
+  document.getElementById("question").innerText="対象の問題がありません。分野を選んでください。";
+  document.getElementById("answer").style.display="none";
+  document.getElementById("progress").style.width="0%";
+  return;
+ }
+ const q=pool[idx];
+ document.getElementById("category").innerText=q.cat;
+ document.getElementById("count").innerText=(idx+1)+" / "+pool.length;
+ document.getElementById("question").innerText=q.q;
+ document.getElementById("answer").innerText=q.a;
+ document.getElementById("answer").style.display="none";
+ document.getElementById("progress").style.width=((idx)/pool.length*100)+"%";
+ updateStats();
+}
+function showAnswer(){document.getElementById("answer").style.display="block";}
+function nextQ(){if(pool.length){idx=(idx+1)%pool.length;renderQ();}}
+function mark(isOk){
+ if(pool.length===0)return;
+ const q=pool[idx];
+ const originalId = QUESTIONS.findIndex(x=>x.q===q.q && x.a===q.a && x.cat===q.cat);
+ if(isOk){ok++; wrong=wrong.filter(x=>x!==originalId);}
+ else{ng++; if(!wrong.includes(originalId)) wrong.push(originalId);}
+ save(); updateStats(); nextQ();
+}
+function updateStats(){
+ document.getElementById("ok").innerText=ok;
+ document.getElementById("ng").innerText=ng;
+ const total=ok+ng;
+ document.getElementById("rate").innerText=total?Math.round(ok/total*100)+"%":"0%";
+ document.getElementById("wrongCount").innerText=wrong.length;
+}
+function resetStats(){ok=0;ng=0;wrong=[];save();updateStats();}
+function renderAll(){
+ document.getElementById("allList").innerHTML=QUESTIONS.map((q,i)=>`<details><summary>${i+1}. [${q.cat}] ${q.q}</summary><p>${q.a}</p></details>`).join("");
+}
+renderCats(); renderAll(); updateStats();
+</script>
+</body>
+</html>
